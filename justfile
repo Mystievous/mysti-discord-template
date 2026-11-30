@@ -21,7 +21,7 @@ dev:
 
 # Builds and starts the bot and API in the background
 start:
-    docker compose up -d build
+    docker compose up -d --build
 
 # Stops the bot and API
 down:
