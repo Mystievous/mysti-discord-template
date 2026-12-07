@@ -12,3 +12,4 @@ _exclude:
   - .git-blame-ignore-revs
   - "{% if _copier_operation == 'update' %}api/openapi.json{% endif %}"
   - "{% if _copier_operation == 'update' %}bot/scripts/api/generated{% endif %}"
+  - "{% if _copier_operation == 'update' %}api/alembic/versions{% endif %}"

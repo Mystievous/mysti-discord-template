@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   api:
-    name: API, openapi.json is current
+    name: API, lint, types, & openapi.json is current
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -36,6 +36,13 @@ jobs:
 
       - name: Install
         run: uv sync --frozen
+
+      - name: Lint
+        run: uv run --frozen ruff check .
+
+      # uv run puts the project venv first on PATH, so pyright resolves its importers
+      - name: Type-check
+        run: uv run --frozen pyright
 
       # Importing main creates database engine, never connects
       - name: Regenerate openapi.json

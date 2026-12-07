@@ -39,19 +39,9 @@ export type createEntryResponse201 = {
   status: 201
 }
 
-export type createEntryResponse400 = {
-  data: ErrorResponse
-  status: 400
-}
-
 export type createEntryResponse401 = {
   data: ErrorResponse
   status: 401
-}
-
-export type createEntryResponse403 = {
-  data: ErrorResponse
-  status: 403
 }
 
 export type createEntryResponse409 = {
@@ -67,7 +57,7 @@ export type createEntryResponse422 = {
 export type createEntryResponseSuccess = (createEntryResponse201) & {
   headers: Headers;
 };
-export type createEntryResponseError = (createEntryResponse400 | createEntryResponse401 | createEntryResponse403 | createEntryResponse409 | createEntryResponse422) & {
+export type createEntryResponseError = (createEntryResponse401 | createEntryResponse409 | createEntryResponse422) & {
   headers: Headers;
 };
 
@@ -78,7 +68,7 @@ export const getCreateEntryUrl = () => {
 
 
 
-  return `/api/entries/`
+  return `/api/entries`
 }
 
 /**

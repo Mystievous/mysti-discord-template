@@ -49,3 +49,12 @@ migrate:
 # Rolls back the last Alembic migration
 rollback:
     docker compose exec api alembic downgrade -1
+
+# =======
+# CHECKS
+# =======
+
+# Lints and type checks
+check:
+    uv run ruff check .
+    uv run pyright

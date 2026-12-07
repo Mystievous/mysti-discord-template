@@ -32,9 +32,7 @@ export default makeSlashCommand({
         );
         break;
       // These are not expected from this command. Re-throw up to the command handler.
-      case 400:
       case 401:
-      case 403:
       case 422:
         throw new UnexpectedResponseError("createEntry", response);
     }

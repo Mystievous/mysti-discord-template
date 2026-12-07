@@ -41,6 +41,7 @@ copier update
 - Only the template's changes are applied, so your own commands and edits are kept. If you changed the same lines as the template did, they're marked as git conflicts to resolve.
 - Example commands you deleted stay deleted, but new examples are still added.
 - Keep bot-specific code in `commands/`, `components/` and `areas/` where possible, so updates rarely conflict.
+- Migrations are not updated. If the update changed `api/db/tables.py`, you must generate a migration for it with `just api revise <message>`, and check the template's release notes for any manual steps.
 - Don't edit `.copier-answers.yml`; it records which template version the bot was created from.
 
 ## Testing/Running the Bot

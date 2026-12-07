@@ -1,7 +1,6 @@
 import logging
 from contextlib import asynccontextmanager
 
-import dotenv
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
@@ -11,8 +10,7 @@ from core.router import router
 from db.errors import is_unique_violation
 
 logger = logging.getLogger(__name__)
-
-dotenv.load_dotenv("envs/.env")
+logging.basicConfig(level=logging.INFO)
 
 
 # Define FastAPI app with lifespan events

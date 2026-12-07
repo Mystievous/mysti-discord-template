@@ -1,10 +1,11 @@
 from fastapi import APIRouter, status
 
+from areas.entries.repository import add_entry
 from core.responses import CONFLICT
+from db.connection import DatabaseDep
 from db.tables import Entry
 
 from .models import EntryCreate, EntryPublic
-from .repository import EntryRepoDep
 
 router = APIRouter()
 
@@ -17,11 +18,13 @@ router = APIRouter()
 # Routes should also be plain `def`, not `async def`, since our SQLAlchemy
 # session is blocking.
 @router.post(
-    "/",
+    "",
     response_model=EntryPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Create a new entry.",
     responses=CONFLICT,
 )
-def create_entry(entry_repository: EntryRepoDep, entry: EntryCreate) -> Entry:
-    return entry_repository.create_entry(name=entry.name)
+def create_entry(session: DatabaseDep, body: EntryCreate) -> Entry:
+    entry = add_entry(session, name=body.name)
+    session.commit()
+    return entry
