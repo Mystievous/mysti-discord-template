@@ -6,7 +6,6 @@
  */
 
 export interface EntryPublic {
-  /** @maxLength 45 */
-  name: string;
   id: number;
+  name: string;
 }

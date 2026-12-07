@@ -72,26 +72,24 @@ async function deployCommands() {
   const rest = new REST({
     version: "10",
   }).setToken(token);
-  try {
-    console.log(`Started refreshing ${count} application (/) commands.`);
+  console.log(`Started refreshing ${count} application (/) commands.`);
 
-    // The put method is used to fully refresh all commands in the guild with the current set
-    for (const id in commands) {
-      const guildCommands = commands[id];
-      await rest.put(Routes.applicationGuildCommands(clientId, id), {
-        body: guildCommands,
-      });
-    }
-
-    await rest.put(Routes.applicationCommands(clientId), {
-      body: globalCommands,
+  // The put method is used to fully refresh all commands in the guild with the current set
+  for (const id in commands) {
+    const guildCommands = commands[id];
+    await rest.put(Routes.applicationGuildCommands(clientId, id), {
+      body: guildCommands,
     });
-
-    console.log(`Successfully reloaded application (/) commands.`);
-  } catch (error) {
-    // Catch and log any errors
-    console.error("[deploy] Failed to deploy commands:", error);
   }
+
+  await rest.put(Routes.applicationCommands(clientId), {
+    body: globalCommands,
+  });
+
+  console.log(`Successfully reloaded application (/) commands.`);
 }
 
-deployCommands().catch(console.error);
+deployCommands().catch((error: unknown) => {
+  console.error("[deploy] Failed to deploy commands:", error);
+  process.exitCode = 1;
+});

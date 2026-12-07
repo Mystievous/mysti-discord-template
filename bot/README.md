@@ -213,16 +213,14 @@ const name = "Entry Name";
 const response = await createEntry({ name });
 
 switch (response.status) {
-  case 200:
+  case 201:
     console.log(`Created entry ${response.data.id}`);
     break;
   case 409:
     console.log("An entry with that name already exists.");
     break;
   // Statuses this command doesn't expect; the command handler logs and replies
-  case 400:
   case 401:
-  case 403:
   case 422:
     throw new UnexpectedResponseError("createEntry", response);
 }

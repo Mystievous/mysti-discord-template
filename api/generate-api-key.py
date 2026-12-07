@@ -1,40 +1,39 @@
+import secrets
 import sys
-import uuid
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from core.dependencies import hash_api_key
 from db.connection import engine
 from db.tables import APIKey
 
 
 def main():
+    # Purpose can have spaces, so join all args. Default purpose is "bot"
+    purpose = " ".join(sys.argv[1:]) or "bot"
 
-    # Take purpose from command line arguments
-    # Purpose can have spaces, so join all args except the first
-    # Default purpose is "bot"
-    purpose = " ".join(sys.argv[1:]) if len(sys.argv) > 1 else "bot"
+    # Only the hash is stored, so the print here is the only chance to copy the key
+    key = secrets.token_urlsafe(32)
 
     with Session(engine) as session:
-
         api_key = session.scalar(select(APIKey).where(APIKey.purpose == purpose))
+        refreshed = api_key is not None
 
-        refreshed: bool = True
-
-        if not api_key:
-            # Create a new API key entry if it doesn't exist for that purpose
+        if api_key is None:
             api_key = APIKey(purpose=purpose)
             session.add(api_key)
-            refreshed = False
 
-        api_key.key = uuid.uuid4()  # Generate a new UUID key
+        api_key.key_hash = hash_api_key(key)
         session.commit()
-        session.refresh(api_key)
 
         if refreshed:
             print(
-                f"Refreshed API Key for '{api_key.purpose}', please update the bot client: {api_key.key.hex}"
+                f"Refreshed API Key for '{purpose}', "
+                f"please update the bot client: {key}"
             )
         else:
-            print(f"New API Key for '{api_key.purpose}': {api_key.key.hex}")
+            print(f"New API Key for '{purpose}': {key}")
 
 
 if __name__ == "__main__":

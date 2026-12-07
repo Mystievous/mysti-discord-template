@@ -1,4 +1,4 @@
-import uuid
+import hashlib
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
@@ -6,33 +6,28 @@ from fastapi.security import APIKeyHeader
 from sqlalchemy import select
 
 from core.responses import ErrorResponse, Responses
-from db.connection import DatabaseDependency
+from db.connection import DatabaseDep
 from db.tables import APIKey
 
 api_key_schema = APIKeyHeader(name="api-key", auto_error=False)
 ApiKeyValueDep = Annotated[str | None, Depends(api_key_schema)]
 
 API_KEY_RESPONSES: Responses = {
-    400: {"model": ErrorResponse, "description": "Invalid API key format."},
-    401: {"model": ErrorResponse, "description": "API key missing."},
-    403: {"model": ErrorResponse, "description": "Invalid API key."},
+    401: {"model": ErrorResponse, "description": "API key missing or invalid."},
 }
 
 
-def api_key_auth(session: DatabaseDependency, api_key: ApiKeyValueDep) -> bool:
-    if not api_key:
+# Keys are random, so a plain SHA-256 is enough
+def hash_api_key(key: str) -> str:
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+def api_key_auth(session: DatabaseDep, api_key: ApiKeyValueDep) -> None:
+    if not api_key or not session.scalar(
+        select(APIKey.id).where(APIKey.key_hash == hash_api_key(api_key))
+    ):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="API key missing"
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing API key",
+            headers={"WWW-Authenticate": "APIKey"},
         )
-    try:
-        api_key_uuid = uuid.UUID(api_key)
-    except ValueError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid API key format"
-        )
-    api_key_row = session.scalar(select(APIKey).where(APIKey.key == api_key_uuid))
-    if not api_key_row:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="Invalid API key"
-        )
-    return True

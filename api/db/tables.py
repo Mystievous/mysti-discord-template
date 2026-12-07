@@ -1,4 +1,3 @@
-import uuid
 from datetime import datetime
 
 from sqlalchemy import (
@@ -6,7 +5,6 @@ from sqlalchemy import (
     PrimaryKeyConstraint,
     String,
     UniqueConstraint,
-    Uuid,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -34,20 +32,21 @@ class Entry(BaseTable):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(45), nullable=False)
+    name: Mapped[str] = mapped_column(String(45))
 
 
 class APIKey(BaseTable):
     __tablename__ = "api_keys"
     __table_args__ = (
         PrimaryKeyConstraint("id"),
-        UniqueConstraint("key"),
+        UniqueConstraint("key_hash"),
         UniqueConstraint("purpose"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    key: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
-    purpose: Mapped[str] = mapped_column(String(255), nullable=False)
+    # SHA-256 hex of the key; the raw key is only shown once, when generated
+    key_hash: Mapped[str] = mapped_column(String(64))
+    purpose: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(
         UTCDateTime(),
         server_default=func.now(),

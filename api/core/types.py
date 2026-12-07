@@ -1,8 +1,14 @@
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import Field, PlainSerializer, WithJsonSchema
 from sqlalchemy import DateTime, TypeDecorator
+
+# Default for a request field that may be left out by the client.
+# Pydantic doesn't validate defaults, so None is fine. Pyright
+# however doesn't like it, so this value allows us to get around
+# the typing.
+OMITTED: Any = None
 
 
 # SQLite drops offsets, so store UTC and put the tzinfo back on read.

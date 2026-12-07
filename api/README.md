@@ -10,14 +10,14 @@ These are SQLAlchemy table models.
 
 Each one defines its table name, any constraints, and all columns present in that table.
 
-It is important that each constraint includes a specific name, even ones like Primary Keys and Unique Keys that can technically be set directly from `mapped_column`. This is for database migration purposes with alembic.
+Every constraint needs a name, so Alembic can find it again to change or drop it in a later migration. `BaseTable`'s `naming_convention` generates them (e.g. `entries_pk`, `entries_name_uq`), so don't pass `name=` yourself.
 
 ```py
 class Entry(BaseTable):
     __tablename__ = "entries"
     __table_args__ = (
-        PrimaryKeyConstraint("id", name="entries_pk"),
-        UniqueConstraint("name", name="entries_name_uq"),
+        PrimaryKeyConstraint("id"),
+        UniqueConstraint("name"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -25,18 +25,18 @@ class Entry(BaseTable):
 ```
 
 # Areas
+
 Areas are how we categorize our routes. For example, if you have many routes pertaining to `users` (i.e. creating, updating, deleting, etc.), then those would go in a `areas/users` directory.
 
 Each area contains 3 python files.
+
 - `models.py`
   - This contains any needed pydantic definitions for the inputs and outputs of that area's endpoints.
 - `view.py`
-  - This is simply where the endpoints themselves are defined.
-  - Most real logic will go in `repository.py`
+  - This is where the endpoints themselves are defined.
+  - Endpoints that write to the database commit the session at the end, so a request's writes all succeed or fail together.
 - `repository.py`
-  - This is where "business logic" goes, and where the database is written to/read from.
-
-This follows a fairly standard model/view/controller structure as seen in many production environments.
+  - Plain functions that read from, or stage writes to, the database. They take the session as their first argument and never commit.
 
 The `router` for each area's view is then included in `./api/core/router.py` like such:
 
@@ -50,65 +50,89 @@ Every route included in this router (mounted under `/api`) requires a valid `api
 
 # Models
 
-Models are defined as [pydantic](https://docs.pydantic.dev/latest/) models, which extend the custom `BaseAppModel` from `core/base_classes.py`. This would be an example `model.py` file for reading and writing to/from the database.
+Models are defined as [pydantic](https://docs.pydantic.dev/latest/) models. This would be an example `models.py` file for reading and writing to/from the database.
 
 ```py
 from typing import Annotated
-from pydantic import Field
-from core.base_classes import BaseAppModel
 
-class EntryBase(BaseAppModel):
-    name: Annotated[str, Field(max_length=45)]
+from pydantic import BaseModel, Field
 
-class EntryPublic(EntryBase):
+from core.types import OMITTED
+
+# Types ##### ----->
+
+# Matches the column, String(45)
+EntryName = Annotated[str, Field(max_length=45)]
+
+
+# Responses ##### ----->
+
+
+class EntryPublic(BaseModel):
     id: int
+    name: str
 
-class EntryCreate(EntryBase):
-    pass
 
-class EntryUpdate(EntryBase):
-    pass
+# Requests ##### ----->
+
+
+class EntryCreate(BaseModel):
+    name: EntryName
+
+
+class EntryUpdate(BaseModel):
+    name: EntryName = OMITTED
 ```
 
-- `*Base` is the class all the others are extended from
-- `*Public` is the one that is exposed as the endpoint responses
-- `*Create` is the input model for creating the object
-- `*Update` is the input model for updating the object
+- `*Public` is the one that is exposed as the endpoint responses. It has no constraints, so a row that breaks a newer rule can still be read.
+- `*Create` is the input model for creating the object. Its constraints match the database columns.
+- `*Update` is the input model for updating the object. Its fields default to `OMITTED`, so the client can leave any of them out. Write it with `model_dump(exclude_unset=True)`, so fields that weren't sent aren't written, and don't read its attributes directly.
+- A nullable field is `X | None`, with no default on responses and `= None` on `*Update` models.
 
 These are not strictly required, and are not the only possible configuration for the models, but it is recommended to stay similar to it.
 
-Note the use of `Annotated` to define the specific `Field` restrictions. This is the recommended way to configure these.
+Note the use of `Annotated` to define the specific `Field` restrictions. This is the recommended way to configure these, and the alias lets the input models share them.
+
+Order the classes in sections: types, then responses, then requests.
 
 # Views
 
 The views are where endpoints are defined.
 
-They are plain functions on an `APIRouter`. Dependencies like the Repository classes (see "Areas" above) are passed in as parameters, using an `Annotated` alias (e.g. `EntryRepoDep`, defined in `repository.py`) so they can be shared between all the endpoints without repetition of code.
+They are plain functions on an `APIRouter`. The database session is passed in as a parameter, using the `DatabaseDep` alias from `db/connection.py`, and handed to the repository functions.
 
 Following our `entry` examples, this is the `view.py` associated.
-```py
-from fastapi import APIRouter
 
+```py
+from fastapi import APIRouter, status
+
+from areas.entries.repository import add_entry
 from core.responses import CONFLICT
+from db.connection import DatabaseDep
 from db.tables import Entry
 
 from .models import EntryCreate, EntryPublic
-from .repository import EntryRepoDep
 
 router = APIRouter()
 
 
 @router.post(
-    "/",
+    "",
     response_model=EntryPublic,
+    status_code=status.HTTP_201_CREATED,
     summary="Create a new entry.",
     responses=CONFLICT,
 )
-def create_entry(entry_repository: EntryRepoDep, entry: EntryCreate) -> Entry:
-    return entry_repository.create_entry(name=entry.name)
+def create_entry(session: DatabaseDep, body: EntryCreate) -> Entry:
+    entry = add_entry(session, name=body.name)
+    session.commit()
+    return entry
 ```
 
-- `response_model` is the class from `.models` that  exposes any information that should be visible to the bot. The function itself can return the SQLAlchemy table object directly, and FastAPI converts it.<br/>
+- Paths have no trailing slash (`""`, not `"/"`). FastAPI redirects between the two forms, so a mixed-up path would still answer instead of failing.
+- `session.commit()` goes at the end of endpoints that write. Endpoints that only read don't commit.
+
+- `response_model` is the class from `.models` that exposes any information that should be visible to the bot. The function itself can return the SQLAlchemy table object directly, and FastAPI converts it.<br/>
 - `summary` is a basic summary of the endpoint's function.
 - `responses` documents any extra responses the endpoint can return (like `CONFLICT` for a 409), using the shared definitions in `core/responses.py`. These get typed in the generated typescript too. Combine them with `|`, e.g. `responses=CONFLICT | NOT_FOUND`. The API key errors are already added to every route in `core/router.py`.
 - The endpoint's openapi name (its "operation ID") is generated automatically from the function name in camelCase (`create_entry` -> `createEntry`). This is what the resulting function will be named when generated into typescript, so function names must be unique across all endpoints. To override it, pass `operation_id=` to the route decorator.
@@ -117,11 +141,13 @@ Endpoints should be plain `def` functions, not `async def`, since the database s
 
 # Alembic (Database Migrations)
 
-Database migrations are handled by Alembic. 
+Database migrations are handled by Alembic.
 
-Any time a change is made to the `tables.py` definitions for the database tables, it can be autogenerated as a migration by running `just api revise <revision_message>`. 
+Any time a change is made to the `tables.py` definitions for the database tables, it can be autogenerated as a migration by running `just api revise <revision_message>`.
 
-Migrations are applied automatically when the API starts, so in `just dev` a new migration is applied as soon as it's created. To apply them manually, run `just api migrate`. 
+Migrations are applied automatically when the API starts, so in `just dev` a new migration is applied as soon as it's created. To apply them manually, run `just api migrate`.
+
+The template's migrations are only copied when a bot is created. `copier update` never changes them, so each bot owns its migration history. When a template update changes `tables.py`, run `just api revise <revision_message>` in the bot to generate the matching migration.
 
 To undo the last (one) revision, you can run `just api rollback`.
 

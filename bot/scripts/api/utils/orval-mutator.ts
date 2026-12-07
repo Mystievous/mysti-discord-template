@@ -14,7 +14,11 @@ export const apiFetch = async <T>(
   const headers = new Headers(init.headers);
   headers.set("api-key", API_KEY);
 
-  const response = await fetch(new URL(path, API_URL), { ...init, headers });
+  const response = await fetch(new URL(path, API_URL), {
+    ...init,
+    headers,
+    signal: init.signal ?? AbortSignal.timeout(10_000),
+  });
 
   const isJson = response.headers
     .get("content-type")

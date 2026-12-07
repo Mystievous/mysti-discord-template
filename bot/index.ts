@@ -110,4 +110,7 @@ async function init() {
 
 init()
   .then(() => client.login(token))
-  .catch(console.error);
+  .catch((error: unknown) => {
+    console.error("[startup] Failed to start:", error);
+    process.exitCode = 1;
+  });
