@@ -56,5 +56,5 @@ rollback:
 
 # Lints and type checks
 check:
-    ruff check .
-    pyright
+    uv run ruff check .
+    uv run pyright
